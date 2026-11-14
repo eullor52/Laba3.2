@@ -22,6 +22,26 @@ private:
             return children.GetLength() == 0;
         }
 
+        void RemoveKey(const TKey& key) {
+            size_t keyIndex = 0;
+            size_t keysLength = keys.GetLength();
+            while (keyIndex < keysLength && key != keys.Get(keyIndex)) {
+                ++keyIndex;
+            }
+            MutableArraySequence<TKey> newKeys;
+            auto it = keys.begin();
+            for (size_t i = 0; i < keyIndex; ++i) {
+                newKeys.Append(*it);
+                ++it;
+            }
+            ++it;
+            for (size_t i = keyIndex + 1; i < keysLength; ++i) {
+                newKeys.Append(*it);
+                ++it;
+            }
+            keys = newKeys;
+        }
+
         void InsertKey(const TKey& key, std::shared_ptr<Node> newChild) {
             size_t insertIndex = 0;
             size_t keysCount = keys.GetLength();
@@ -265,18 +285,79 @@ void BPlusTree<TKey, TValue>::Add(const TKey& key, const TValue& value) {
 
 template <typename TKey, typename TValue>
 void BPlusTree<TKey, TValue>::Remove(const TKey& key) {
+    //serching leaf contains key and creating path
+    Stack<std::shared_ptr<typename BPlusTree<TKey, TValue>::Node>> path;
     std::shared_ptr<typename BPlusTree<TKey, TValue>::Node> currentNode = root;
     while (!currentNode->Leaf()) {
+        path.push(currentNode);
         size_t childIndex = 0;
-        while (childIndex < currentNode->keys.GetLength() && currentNode->keys.Get(childIndex) < key) {
+        while (childIndex < currentNode->keys.GetLength() && currentNode->keys.Get(childIndex) <= key) {
             ++childIndex;
         }
         currentNode = currentNode->children.Get(childIndex);
     }
 
-    siez_t keyIndex = 0;
+    //searching key in leaf
+    size_t keyIndex = 0;
     size_t leafSize = currentNode->keys.GetLength();
-    while (keyIndex < leafSize && currentNode_>keys.Get(keyIndex) < key) {
+    while (keyIndex < leafSize && currentNode->keys.Get(keyIndex) < key) {
         ++keyIndex;
+    }
+
+    if (keyIndex >= leafSize || currentNode->keys.Get(keyIndex) != key) {
+    throw LogicErrorException("Ключ не найден");
+    }
+    
+    //removing key from leaf
+    if (currentNode->keys.GetLength() >= t || currentNode == root) {
+        currentNode->RemoveKey(key);
+    } else if (currentNode->rightBro && currentNode->rightBro->keys.GetLength() > t - 1) {
+        currentNode->RemoveKey(key);
+
+        size_t rightBroSize = currentNode->rightBro->keys.GetLength();
+
+        //key transfer
+        currentNode->keys.Append(currentNode->rightBro->keys.Get(0));
+        Sequence<TKey>* tmpKeys = currentNode->rightBro->keys.GetSubSequence(1, rightBroSize - 1);
+        currentNode->rightBro->keys = *tmpKeys;
+        delete tmpKeys;
+
+        //value transfer
+        currentNode->values.Append(currentNode->rightBro->values.Get(0));
+        Sequence<TValue>* tmpValues = currentNode->rightBro->values.GetSubSequence(1, rightBroSize - 1);
+        currentNode->rightBro->values = *tmpValues;
+        delete tmpValues;
+
+        //fathers keys fix
+        std::shared_ptr<typename BPlusTree<TKey, TValue>::Node> father = path.peek();
+        size_t separateKeyIndex = 0;
+        while (separateKeyIndex < father->keys.GetLength() && father->children.Get(separateKeyIndex) != currentNode) {
+            ++separateKeyIndex;
+        }
+        father->keys.Set(separateKeyIndex, currentNode->rightBro->keys.Get(0));
+    } else if (currentNode->leftBro && currentNode->leftBro->keys.GetLength() > t - 1) {
+        currentNode->RemoveKey(key);
+
+        size_t leftBroSize = currentNode->leftBro->keys.GetLength();
+
+        //key transfer
+        currentNode->keys.Prepend(currentNode->leftBro->keys.Get(leftBroSize - 1));
+        Sequence<TKey>* tmpKeys = currentNode->leftBro->keys.GetSubSequence(0, leftBroSize - 2);
+        currentNode->leftBro->keys = *tmpKeys;
+        delete tmpKeys;
+
+        //value transfer
+        currentNode->values.Prepend(currentNode->leftBro->values.Get(leftBroSize - 1));
+        Sequence<TValue>* tmpValues = currentNode->leftBro->values.GetSubSequence(0, leftBroSize - 2);
+        currentNode->leftBro->values = *tmpValues;
+        delete tmpValues;
+
+        //father keys fix
+        std::shared_ptr<typename BPlusTree<TKey, TValue>::Node> father = path.peek();
+        size_t separateKeyIndex = 0;
+        while (separateKeyIndex < father->keys.GetLength() && father->children.Get(separateKeyIndex) != currentNode->leftBro) {
+            ++separateKeyIndex;
+        }
+        father->keys.Set(separateKeyIndex, currentNode->keys.Get(0));
     }
 }
