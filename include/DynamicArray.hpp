@@ -41,6 +41,8 @@ public:
     size_t GetSize() const;
     void Set(size_t index, T value);
     void Resize(size_t newSize);
+    void Remove(size_t index);
+    void Clear();
     DynamicArray<T>& operator=(const DynamicArray<T>& other);
     Iterator begin() const;
     Iterator end() const;
@@ -134,4 +136,27 @@ typename DynamicArray<T>::Iterator DynamicArray<T>::begin() const {
 template <typename T>
 typename DynamicArray<T>::Iterator DynamicArray<T>::end() const {
     return Iterator(data.get() + length);
+}
+
+template <typename T>
+void DynamicArray<T>::Remove(size_t index) {
+    if (index >= length) {
+        throw OutOfRangeException("Index out of range.");
+    }
+    T* newData = new T[length - 1];
+    size_t i = 0;
+    for (; i < index; ++i) {
+        newData[i] = data[i];
+    }
+    ++i;
+    for (; i < length - 1; ++i) {
+        newData[i] = data[i];
+    }
+}
+
+template<typename T>
+void DynamicArray<T>::Clear() {
+    for (size_t i = length - 1; i > 0; --i) {
+        Remove(i);
+    }
 }
