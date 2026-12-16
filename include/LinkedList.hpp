@@ -44,7 +44,7 @@ public:
     LinkedList() = default;
     LinkedList(T* items, size_t count);
     LinkedList(const LinkedList<T>& list);
-    ~LinkedList() = default;
+    ~LinkedList() { Clear(); }
     
     LinkedList<T>& operator=(const LinkedList<T>& other);
     T GetFirst() const;

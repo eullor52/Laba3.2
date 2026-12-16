@@ -1,15 +1,18 @@
 #pragma once
-#include "mainwindow.h"
-#include "TypedModul.h"
-#include "../include/exceptions.h"
+
+#include <QLineEdit>
 #include <QSpinBox>
+
+#include "KeyPanel.h"
+#include "TypedModul.h"
+#include "ValuePanel.h"
 
 class personIdKeyPanel : public KeyPanel {
 private:
     QSpinBox* idBox = nullptr;
 
 public:
-    explicit personIdKeyPanel(QWidget* parent = nullptr);
+    personIdKeyPanel(QWidget* parent = nullptr);
     ~personIdKeyPanel() override = default;
 
     std::any ParseKey() const override;
@@ -21,7 +24,7 @@ private:
     QSpinBox *birthYearBox = nullptr;
     QLineEdit *nameEdit = nullptr;
 public:
-    explicit personComplexKeyPanel(QWidget* parent = nullptr);
+    personComplexKeyPanel(QWidget* parent = nullptr);
     ~personComplexKeyPanel() override = default;
 
     std::any ParseKey() const override;
@@ -35,30 +38,18 @@ private:
     QLineEdit *lastNameEdit = nullptr;
     QSpinBox *idBox = nullptr;
 public:
-    explicit personValuePanel(QWidget* parent = nullptr);
+    personValuePanel(QWidget* parent = nullptr);
     ~personValuePanel() override = default;
 
     std::any ParseValue() const override;
     void Clean() override;
 };
 
-
 struct PersonModul : TypedModul {
+    [[nodiscard]] std::string GetTypeName() const override;
+    [[nodiscard]] MutableArraySequence<std::string> GetKeyNames() const override;
 
-public:
-    KeyPanel* getKeyPanel(char mode, QWidget* parent) override {
-        if (mode == 1) {
-            return new personIdKeyPanel(parent);
-        } else if (mode == 2) {
-            return new personComplexKeyPanel(parent);
-        } else {
-            throw LogicErrorException("Неверный значение mode");
-        }
-    }
-
-    ValuePanel* getValuePanel(QWidget* parent) override {
-        return new personValuePanel(parent);
-    }
-
-    DataManager* getDataStorage() override;
+    std::unique_ptr<DataManager> CreateDataManager() override;
+    ValuePanel* CreateValuePanel(QWidget* parent) override;
+    KeyPanel* CreateKeyPanel(std::size_t keyIndex, QWidget* parent) override;
 };

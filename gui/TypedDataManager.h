@@ -1,41 +1,57 @@
 #pragma once
+
 #include <functional>
-
-#include "ArraySequence.hpp"
-#include "DataManager.h"
-#include "IDictionary.hpp"
-#include "KeyPanel.h"
 #include <memory>
+#include <string>
 
-class QTextEdit;
+#include "../include/ArraySequence.hpp"
+#include "../include/LinkedList.hpp"
+#include "DataManager.h"
+#include "KeyBlock.h"
 
-template <typename TValue, typename TKey>
+template <typename T>
 class TypedDataManager : public DataManager {
 private:
-    bool isIndexBuilt = false;
-    MutableArraySequence<TValue> data;
-    std::function<TValue()> generator;
-    std::function<TValue()> formatter;
-    std::function<TKey(const TValue&)> keyGenerator;
-    std::unique_ptr<IDictionary<TKey, size_t>> dict;
+    LinkedList<KeyBlock<T>> dict;
+    std::size_t active = 0;
+    std::size_t lastT = 2;
+    std::unique_ptr<IndexController> index;
+    std::unique_ptr<Sequence<T>> data;
+    std::function<std::string(T)> formatter;
+    std::function<T()> generator;
+
+    KeyBlock<T> ActiveKey() const;
+    MutableArraySequence<T>& Data();
+    const MutableArraySequence<T>& Data() const;
+    std::size_t FindPosition(const std::any& key) const;
+
 public:
-    TypedDataManager(std::function<TValue()> g, std::function<TValue()> f,
-        std::function<TKey(const TValue&)> k);
+    TypedDataManager(const LinkedList<KeyBlock<T>> &d,
+        const std::function<std::string(T)> &f, const std::function<T()> &g);
+
     ~TypedDataManager() override = default;
 
-    ExecutionInfo BuildIndex(std::size_t t) override;
+    void BuildIndex(std::size_t t) override;
 
-    ExecutionInfo Add(const std::any& item, QTextEdit* arrayEdit) override;
-    ExecutionInfo Remove(const std::any& key, QTextEdit* arrayEdit) override;
+    void Add(const std::any &value) override;
+    void Remove(const std::any &key) override;
 
-    ExecutionInfo Get(const std::any& index, QTextEdit* resultEdit) const override;
-    ExecutionInfo GetRange(const std::any& start, const std::any& end) override;
+    [[nodiscard]] std::string GetFormatted(const std::any &key) const override;
+    [[nodiscard]] std::string GetFormattedRange(const std::any &start, const std::any &end) const override;
 
-    ExecutionInfo Generate(std::size_t count) override;
-    ExecutionInfo Clean() override;
+    [[nodiscard]] std::string FormatArray() const override;
 
-    KeyPanel* getKeyPanel(QWidget* parent) override;
-    ValuePanel* getValuePanel(QWidget* parent) override;
+    [[nodiscard]] std::size_t GetCount() const override;
+
+    [[nodiscard]] bool IsIndexBuilt() const override;
+
+    void Generate(std::size_t count) override;
+
+    void Clean() override;
+
+    void SetActiveKey(std::size_t keyIndex) override;
+
+    [[nodiscard]] BPlusTreeSnapshot GetIndexSnapshot() const override;
 };
 
 #include "TypedDataManager.tpp"

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <ostream>
 
 template <typename... Types>
 struct Tuple;
@@ -69,3 +70,26 @@ bool operator<=(const Tuple<Types...>& lhs, const Tuple<Types...>& rhs) { return
 
 template <typename... Types>
 bool operator>=(const Tuple<Types...>& lhs, const Tuple<Types...>& rhs) { return !(lhs < rhs); }
+
+inline void writeTupleItems(std::ostream&, const Tuple<>&) {}
+
+template <typename Head, typename... Tail>
+void writeTupleItems(std::ostream& os, const Tuple<Head, Tail...>& tuple) {
+    os << tuple.value;
+    if constexpr (sizeof...(Tail) > 0) {
+        os << ", ";
+        writeTupleItems(os, static_cast<const Tuple<Tail...>&>(tuple));
+    }
+}
+
+inline std::ostream& operator<<(std::ostream& os, const Tuple<>&) {
+    return os << "()";
+}
+
+template <typename Head, typename... Tail>
+std::ostream& operator<<(std::ostream& os, const Tuple<Head, Tail...>& tuple) {
+    os << '(';
+    writeTupleItems(os, tuple);
+    os << ')';
+    return os;
+}

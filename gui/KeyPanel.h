@@ -7,8 +7,8 @@ class KeyPanel : public QWidget {
     Q_OBJECT
 public:
     explicit KeyPanel(QWidget* parent = nullptr) : QWidget(parent) {}
-    virtual ~KeyPanel() = default;
+    ~KeyPanel() override = default;
 
-    virtual std::any ParseKey() const = 0;
+    [[nodiscard]] virtual std::any ParseKey() const = 0;
     virtual void Clean() = 0;
 };

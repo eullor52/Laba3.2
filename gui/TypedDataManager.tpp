@@ -1,140 +1,198 @@
 #pragma once
-#include <QTextEdit>
 
-#include "BPlusTree.hpp"
+#include <any>
+#include <cstddef>
+#include <sstream>
+#include <stdexcept>
 
-template<typename TValue, typename TKey>
-TypedDataManager<TValue, TKey>::TypedDataManager(std::function<TValue()> g, std::function<TValue()> f,
-    std::function<TKey(const TValue &)> k) : generator(g), keyGenerator(k), formatter(f) {}
+#include "../include/exceptions.h"
 
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::BuildIndex(std::size_t t) {
-    ExecutionInfo result;
-    auto start = std::chrono::steady_clock::now();
-
-    IDictionary<TKey, size_t>* tmp = new BPlusTree<TKey, size_t>();
-
-    try {
-        for (size_t i = 0; i < data.GetLength(); i++) {
-            TKey key = keyGenerator(data.Get(i));
-            tmp->Insert(key, i);
-        }
-    } catch (Exception& e) {
-        result.message = e.what();
-        result.success = false;
-        return result;
+template <typename T>
+TypedDataManager<T>::TypedDataManager(const LinkedList<KeyBlock<T>> &d,
+    const std::function<std::string(T)> &f, const std::function<T()> &g)
+    : dict(d), data(std::make_unique<MutableArraySequence<T>>()), formatter(f), generator(g) {
+    if (dict.GetLength() == 0) {
+        throw InvalidArgumentException("Список ключей пуст");
     }
-
-    isIndexBuilt = true;
-
-    auto end = std::chrono::steady_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-
-    result.executionTime_ms = static_cast<double>(ms.count());
-    result.success = true;
-    result.message = "Индексы построены (t = " + QString::number(t) + ")";
-    return result;
+    if (!formatter) {
+        throw InvalidArgumentException("Не задан форматтер");
+    }
+    if (!generator) {
+        throw InvalidArgumentException("Не задан генератор");
+    }
 }
 
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::Remove(const std::any &key, QTextEdit *arrayEdit) {
-    if (!arrayEdit) {
-        return (ExecutionInfo){0.0,
-            "В параметры метода передан нулевой указатель", false};
-    }
-    auto typedKey = std::any_cast<TKey>(key);
-    auto start = std::chrono::steady_clock::now();
-    if (isIndexBuilt) {
-        try {
-            std::size_t indexToRemove = dict->Get(typedKey);
-            data.Remove(indexToRemove);
-            dict->remove(typedKey);
-        } catch (Exception &e) {
-            return (ExecutionInfo){0.0, e.what(), false};
-        }
-    } else {
-        std::size_t indexToRemove = 0;
+template <typename T>
+KeyBlock<T> TypedDataManager<T>::ActiveKey() const {
+    return dict.Get(active);
+}
 
+template <typename T>
+MutableArraySequence<T>& TypedDataManager<T>::Data() {
+    return static_cast<MutableArraySequence<T>&>(*data);
+}
+
+template <typename T>
+const MutableArraySequence<T>& TypedDataManager<T>::Data() const {
+    return static_cast<const MutableArraySequence<T>&>(*data);
+}
+
+template <typename T>
+void TypedDataManager<T>::BuildIndex(std::size_t t) {
+    auto key = ActiveKey();
+    if (!key.makeIndex || !key.extractKey) {
+        throw LogicErrorException("Ключ не задан");
+    }
+    lastT = t;
+    index = key.makeIndex(t);
+    for (std::size_t i = 0; i < data->GetLength(); ++i) {
+        index->Insert(key.extractKey(data->Get(i)), i);
+    }
+}
+
+template <typename T>
+void TypedDataManager<T>::Add(const std::any &value) {
+    T item;
+    try {
+        item = std::any_cast<T>(value);
+    } catch (const std::bad_any_cast&) {
+        throw LogicErrorException("Неверный тип значения");
+    }
+
+    Data().Append(item);
+    if (index) {
         try {
-            while (keyGenerator(data.Get(indexToRemove)) != typedKey) {
-                ++indexToRemove;
+            index->Insert(ActiveKey().extractKey(item), data->GetLength() - 1);
+        } catch (...) {
+            Data().Remove(data->GetLength() - 1);
+            throw;
+        }
+    }
+}
+
+template <typename T>
+std::size_t TypedDataManager<T>::FindPosition(const std::any &key) const {
+    if (index) {
+        return index->GetIndex(key);
+    }
+
+    auto matcher = ActiveKey().matchesKey;
+    if (!matcher) {
+        throw LogicErrorException("Ключ не задан");
+    }
+    for (std::size_t i = 0; i < data->GetLength(); ++i) {
+        if (matcher(data->Get(i), key)) {
+            return i;
+        }
+    }
+    throw LogicErrorException("Ключ не найден");
+}
+
+template <typename T>
+void TypedDataManager<T>::Remove(const std::any &key) {
+    const std::size_t position = FindPosition(key);
+    Data().Remove(position);
+    if (index) {
+        BuildIndex(lastT);
+    }
+}
+
+template <typename T>
+std::string TypedDataManager<T>::GetFormatted(const std::any &key) const {
+    const std::size_t position = FindPosition(key);
+    return formatter(data->Get(position));
+}
+
+template <typename T>
+std::string TypedDataManager<T>::GetFormattedRange(const std::any &start, const std::any &end) const {
+    std::ostringstream out;
+    bool any = false;
+
+    if (index) {
+        const auto indices = index->GetRange(start, end);
+        for (std::size_t i = 0; i < indices.GetLength(); ++i) {
+            if (any) {
+                out << '\n';
             }
-            data.remove(typedKey);
-        } catch (Exception &e) {
-            return (ExecutionInfo){0.0, "Элемент не найден", false};
-        }
-    }
-    auto end = std::chrono::steady_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    QString arrayString = getFormattedArray();
-    arrayEdit->setText(arrayString);
-    QString massage = "Элемент успешно удален.";
-    return (ExecutionInfo){static_cast<double>(ms.count()), massage, false};
-
-}
-
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::Add(const std::any &item, QTextEdit* arrayEdit) {
-    if (!arrayEdit) {
-        return (ExecutionInfo){0.0,
-            "В параметры метода передан нулевой указатель", false};
-    }
-    auto value = std::any_cast<TValue>(item);
-    auto start = std::chrono::steady_clock::now();
-    try {
-        data.Append(value);
-        if (isIndexBuilt) {
-            dict->Add(keyGenerator(value), data.GetLength() - 1);
-        }
-    } catch (Exception &e) {
-        return (ExecutionInfo){0.0, e.what(), false};
-    }
-    QString arrayString = getFormattedArray();
-    arrayEdit->setText(arrayString);
-    auto end = std::chrono::steady_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    QString message = "Элемент успешно добавлен";
-    return (ExecutionInfo){static_cast<double>(ms.count()), message, false};
-}
-
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::Get(const std::any &key, QTextEdit* resultEdit) const {
-    if (!resultEdit) {
-        return (ExecutionInfo){0.0,
-            "В параметры метода передан нулевой указатель", false};
-    }
-    auto typedKey = std::any_cast<TKey>(key);
-    TValue result;
-    if (isIndexBuilt) {
-        try {
-            std::size_t indexToGet = dict->Get(typedKey);
-            result = dict->Get(indexToGet);
-        } catch (Exception &e) {
-            return (ExecutionInfo){0.0, e.what(), false};
+            out << formatter(data->Get(indices.Get(i)));
+            any = true;
         }
     } else {
-        try {
-            std::size_t indexToGet = 0;
+        auto inRange = ActiveKey().inRange;
+        if (!inRange) {
+            throw LogicErrorException("Ключ не задан");
         }
+        for (std::size_t i = 0; i < data->GetLength(); ++i) {
+            const T item = data->Get(i);
+            if (!inRange(item, start, end)) {
+                continue;
+            }
+            if (any) {
+                out << '\n';
+            }
+            out << formatter(item);
+            any = true;
+        }
+    }
+
+    if (!any) {
+        return "(пусто)";
+    }
+    return out.str();
+}
+
+template <typename T>
+std::string TypedDataManager<T>::FormatArray() const {
+    if (data->GetLength() == 0) {
+        return "(пусто)";
+    }
+    std::ostringstream out;
+    for (std::size_t i = 0; i < data->GetLength(); ++i) {
+        if (i != 0) {
+            out << '\n';
+        }
+        out << '[' << i << "] " << formatter(data->Get(i));
+    }
+    return out.str();
+}
+
+template <typename T>
+std::size_t TypedDataManager<T>::GetCount() const {
+    return data->GetLength();
+}
+
+template <typename T>
+bool TypedDataManager<T>::IsIndexBuilt() const {
+    return index != nullptr;
+}
+
+template <typename T>
+void TypedDataManager<T>::Generate(std::size_t count) {
+    Clean();
+    for (std::size_t i = 0; i < count; ++i) {
+        Data().Append(generator());
     }
 }
 
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::GetRange(const std::any &start, const std::any &end) {
+template <typename T>
+void TypedDataManager<T>::Clean() {
+    Data().Clear();
+    index.reset();
 }
 
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::Generate(std::size_t count) {
+template <typename T>
+void TypedDataManager<T>::SetActiveKey(std::size_t keyIndex) {
+    if (keyIndex >= dict.GetLength()) {
+        throw OutOfRangeException("Неверный индекс ключа");
+    }
+    active = keyIndex;
+    index.reset();
 }
 
-template<typename TValue, typename TKey>
-ExecutionInfo TypedDataManager<TValue, TKey>::Clean() {
-}
-
-template<typename TValue, typename TKey>
-KeyPanel * TypedDataManager<TValue, TKey>::getKeyPanel(QWidget *parent) {
-}
-
-template<typename TValue, typename TKey>
-ValuePanel * TypedDataManager<TValue, TKey>::getValuePanel(QWidget *parent) {
+template <typename T>
+BPlusTreeSnapshot TypedDataManager<T>::GetIndexSnapshot() const {
+    if (!index) {
+        return {};
+    }
+    return index->GetSnapshot();
 }

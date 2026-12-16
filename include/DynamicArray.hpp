@@ -16,7 +16,7 @@ public:
         T* current;
     public:
         Iterator(T* ptr = nullptr) : current(ptr) {};
-        T operator*() const {
+        T& operator*() const {
             return *current;
         }
         Iterator& operator++() {
@@ -143,20 +143,24 @@ void DynamicArray<T>::Remove(size_t index) {
     if (index >= length) {
         throw OutOfRangeException("Index out of range.");
     }
-    T* newData = new T[length - 1];
-    size_t i = 0;
-    for (; i < index; ++i) {
-        newData[i] = data[i];
+    if (length == 1) {
+        data.reset();
+        length = 0;
+        return;
     }
-    ++i;
-    for (; i < length - 1; ++i) {
-        newData[i] = data[i];
+    auto tmp = std::make_unique<T[]>(length - 1);
+    for (size_t i = 0; i < index; ++i) {
+        tmp[i] = std::move(data[i]);
     }
+    for (size_t i = index + 1; i < length; ++i) {
+        tmp[i - 1] = std::move(data[i]);
+    }
+    data = std::move(tmp);
+    --length;
 }
 
 template<typename T>
 void DynamicArray<T>::Clear() {
-    for (size_t i = length - 1; i > 0; --i) {
-        Remove(i);
-    }
+    data.reset();
+    length = 0;
 }

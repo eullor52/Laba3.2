@@ -2,6 +2,7 @@
 
 #include <any>
 #include <cstddef>
+#include "../include/BPlusTreeSnapshot.hpp"
 #include "ValuePanel.h"
 
 class DataManager {
@@ -22,7 +23,11 @@ public:
 
     [[nodiscard]] virtual bool IsIndexBuilt() const = 0;
 
-    virtual void Generate() = 0;
+    virtual void Generate(std::size_t) = 0;
 
     virtual void Clean() = 0;
+
+    virtual void SetActiveKey(std::size_t) = 0;
+
+    [[nodiscard]] virtual BPlusTreeSnapshot GetIndexSnapshot() const = 0;
 };

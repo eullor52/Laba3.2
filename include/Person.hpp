@@ -1,19 +1,21 @@
 #pragma once 
 #include <string>
-#include <cstdint>
 
 class Person {
 private:
     std::string firstName;
     std::string lastName;
-    uint8_t age;
-    unsigned id;
+    std::string middleName;
+    int birthYear = 0;
+    unsigned id = 0;
 public:
-    Person(const std::string& fName, const std::string& lName, uint8_t a, unsigned i)
-        : firstName(fName), lastName(lName), age(a), id(i) {}
+    Person() = default;
 
-    Person(const char* fName, const char* lName, uint8_t a, unsigned i)
-        : age(a), id(i) {
+    Person(const std::string& fName, const std::string& lName, int year, unsigned i, const std::string& mName = "")
+        : firstName(fName), lastName(lName), middleName(mName), birthYear(year), id(i) {}
+
+    Person(const char* fName, const char* lName, int year, unsigned i, const char* mName = nullptr)
+        : birthYear(year), id(i) {
             if (!fName) {
                 firstName = "";
             } else {
@@ -23,6 +25,11 @@ public:
                 lastName = "";
             } else {
                 lastName = lName;
+            }
+            if (!mName) {
+                middleName = "";
+            } else {
+                middleName = mName;
             }
         }
 
@@ -34,8 +41,17 @@ public:
         return lastName;
     }
 
-    unsigned getAge() const {
-        return age;
+    const std::string& getMiddleName() const {
+        return middleName;
+    }
+
+    int getBirthYear() const {
+        return birthYear;
+    }
+
+    unsigned getAge(int year) const {
+        if (year < birthYear) return 0;
+        return static_cast<unsigned>(year - birthYear);
     }
 
     unsigned getId() const {
@@ -43,6 +59,23 @@ public:
     }
 
     std::string getFullName() const {
-        return firstName + " " + lastName;
+        if (middleName.empty()) {
+            return firstName + " " + lastName;
+        }
+        return firstName + " " + middleName + " " + lastName;
+    }
+
+    std::string getFIO() const {
+        std::string fio = lastName;
+        if (!firstName.empty()) {
+            fio += " ";
+            fio += firstName.front();
+            fio += ".";
+        }
+        if (!middleName.empty()) {
+            fio += middleName.front();
+            fio += ".";
+        }
+        return fio;
     }
 };

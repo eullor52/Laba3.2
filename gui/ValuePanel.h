@@ -10,6 +10,6 @@ public:
     explicit ValuePanel(QWidget* parent = nullptr) : QWidget(parent) {}
     ~ValuePanel() override = default;
 
-    virtual std::any ParseValue() const = 0;
+    [[nodiscard]] virtual std::any ParseValue() const = 0;
     virtual void Clean() = 0;
 };

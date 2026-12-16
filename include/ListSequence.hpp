@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sequence.hpp"
+#include "Sequence.hpp"
 #include "LinkedList.hpp"
 #include <memory>
 

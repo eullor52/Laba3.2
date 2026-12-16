@@ -57,6 +57,7 @@ public:
     ArraySequence<T>* InsertAt(T item, size_t index) override;
     Sequence<T>* GetSubsequence(size_t startIndex, size_t endIndex) const override;
     Sequence<T>* Concat(const Sequence<T>& other) override;
+    void Set(size_t index, T item);
     void Remove(size_t index);
     void Clear();
     typename Sequence<T>::Iterator begin() const override;
@@ -189,6 +190,11 @@ Sequence<T>* ArraySequence<T>::Concat(const Sequence<T>& other) {
     for (size_t i = 0; i < other.GetLength(); ++i)
         result->array.Set(pos++, other.Get(i));
     return result;
+}
+
+template<typename T>
+void ArraySequence<T>::Set(size_t index, T item) {
+    array.Set(index, item);
 }
 
 template<typename T>
