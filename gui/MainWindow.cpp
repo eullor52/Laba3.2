@@ -1,18 +1,25 @@
 #include "MainWindow.h"
 
+#include <QApplication>
+#include <QEventLoop>
 #include <QFrame>
 #include <QGraphicsTextItem>
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QPainter>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSizePolicy>
 #include <QSplitter>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <exception>
 #include <numeric>
 #include <random>
+#include <thread>
 #include <vector>
 
 #include "../include/BPlusTree.hpp"
@@ -182,11 +189,11 @@ MainWindow::MainWindow() {
         tBox->addItem(QString("t = %1").arg(t), t);
         benchTBox->addItem(QString("t = %1").arg(t), t);
     }
-    for (int n : {10, 25, 50, 100}) {
+    for (int n : {10, 25, 50, 100, 250, 500, 1000, 10000, 100000, 1000000}) {
         generateCountBox->addItem(QString("N = %1").arg(n), n);
     }
-    for (int n : {100, 500, 1000, 2000, 5000}) {
-        numberBox->addItem(QString::number(n), n);
+    for (int n : {100, 500, 1000, 2000, 5000, 100000, 1000000, 10000000}) {
+        numberBox->addItem(QString("N до %1").arg(n), n);
     }
 
     typeBox->addItem("Персона");
@@ -206,7 +213,28 @@ MainWindow::MainWindow() {
     connect(typeBox, &QComboBox::currentIndexChanged, this, &MainWindow::onTypeChanged);
     connect(keyBox, &QComboBox::currentIndexChanged, this, &MainWindow::onKeyChanged);
 
+    busyOverlay = new QWidget(centralWidget);
+    busyOverlay->setObjectName("busyOverlay");
+    busyOverlay->setStyleSheet(
+        "#busyOverlay { background-color: rgba(248, 248, 248, 210); }"
+    );
+    auto *busyLayout = new QVBoxLayout(busyOverlay);
+    busyLayout->setAlignment(Qt::AlignCenter);
+    busyLabel = new QLabel("Загрузка...");
+    busyLabel->setAlignment(Qt::AlignCenter);
+    busyLabel->setStyleSheet("font-size: 16px;");
+    busyBar = new QProgressBar();
+    busyBar->setRange(0, 0);
+    busyBar->setFixedWidth(280);
+    busyBar->setTextVisible(false);
+    busyLayout->addWidget(busyLabel, 0, Qt::AlignCenter);
+    busyLayout->addWidget(busyBar, 0, Qt::AlignCenter);
+    busyOverlay->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    busyOverlay->setAttribute(Qt::WA_StyledBackground, true);
+    busyOverlay->hide();
+
     applyType();
+    updateTreeTabEnabled();
 }
 
 void MainWindow::logMessage(const QString &text) {
@@ -221,9 +249,84 @@ void MainWindow::refreshSource() {
     sourceData->setPlainText(QString::fromStdString(dataManager->FormatArray()));
 }
 
+void MainWindow::updateTreeTabEnabled() {
+    const bool enabled = canShowTree();
+    if (!enabled && proccesInfo->currentIndex() == kTreeTabIndex) {
+        proccesInfo->setCurrentIndex(0);
+    }
+    proccesInfo->setTabEnabled(kTreeTabIndex, enabled);
+}
+
+bool MainWindow::canShowTree() const {
+    return dataManager
+        && dataManager->IsIndexBuilt()
+        && dataManager->GetCount() <= kMaxTreeViewCount;
+}
+
+void MainWindow::showBusy(const QString &text) {
+    if (!busyOverlay) {
+        return;
+    }
+    busyLabel->setText(text);
+    if (centralWidget()) {
+        busyOverlay->setGeometry(centralWidget()->rect());
+    }
+    busyOverlay->setAttribute(Qt::WA_TransparentForMouseEvents, false);
+    busyOverlay->setAttribute(Qt::WA_StyledBackground, true);
+    busyOverlay->show();
+    busyOverlay->raise();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+}
+
+void MainWindow::hideBusy() {
+    if (busyOverlay) {
+        busyOverlay->hide();
+        busyOverlay->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    }
+    QApplication::restoreOverrideCursor();
+}
+
+void MainWindow::runBusy(const QString &text, const std::function<void()> &work) {
+    showBusy(text);
+    std::atomic<bool> done{false};
+    std::exception_ptr error;
+    std::thread worker([&]() {
+        try {
+            work();
+        } catch (...) {
+            error = std::current_exception();
+        }
+        done = true;
+    });
+
+    QEventLoop loop;
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &loop, [&]() {
+        if (done.load()) {
+            loop.quit();
+        }
+    });
+    timer.start(16);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+    worker.join();
+    hideBusy();
+    if (error) {
+        std::rethrow_exception(error);
+    }
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event) {
+    QMainWindow::resizeEvent(event);
+    if (busyOverlay && centralWidget()) {
+        busyOverlay->setGeometry(centralWidget()->rect());
+    }
+}
+
 void MainWindow::refreshTreeView() {
+    updateTreeTabEnabled();
     treeScene->clear();
-    if (!dataManager || !dataManager->IsIndexBuilt()) {
+    if (!canShowTree()) {
         return;
     }
 
@@ -324,7 +427,9 @@ void MainWindow::applyType() {
 void MainWindow::onGenerateButtonClicked() {
     runAction([this]() {
         const int count = generateCountBox->currentData().toInt();
-        dataManager->Generate(static_cast<std::size_t>(count));
+        runBusy(QString("Генерация массива (%1 записей)...").arg(count), [&]() {
+            dataManager->Generate(static_cast<std::size_t>(count));
+        });
         refreshSource();
         refreshTreeView();
         resultText->clear();
@@ -382,7 +487,9 @@ void MainWindow::onGetRangeButtonClicked() {
 
 void MainWindow::onCleanButtonClicked() {
     runAction([this]() {
-        dataManager->Clean();
+        runBusy("Очистка данных...", [&]() {
+            dataManager->Clean();
+        });
         if (getKeyPanel) getKeyPanel->Clean();
         if (removeKeyPanel) removeKeyPanel->Clean();
         if (rangeFromPanel) rangeFromPanel->Clean();
@@ -399,7 +506,9 @@ void MainWindow::onBuildIndexButtonClicked() {
     runAction([this]() {
         const std::size_t t = currentT();
         const auto start = std::chrono::steady_clock::now();
-        dataManager->BuildIndex(t);
+        runBusy(QString("Построение индекса, t = %1...").arg(t), [&]() {
+            dataManager->BuildIndex(t);
+        });
         const QString elapsed = elapsedText(start);
         refreshTreeView();
         logMessage(QString("Индекс построен, t = %1, время: %2").arg(t).arg(elapsed));
@@ -430,8 +539,17 @@ void MainWindow::onRunBenchButtonClicked() {
         seriesReverse->clear();
 
         const int t = benchTBox->currentData().toInt();
+        const int maxNSelected = numberBox->currentData().toInt();
         double maxY = 1.0;
         int maxN = 1;
+
+        struct Sample {
+            int n = 0;
+            double sortedMs = 0;
+            double reverseMs = 0;
+            double randomMs = 0;
+        };
+        std::vector<Sample> samples;
 
         auto measure = [t](const std::vector<int> &keys) {
             BPlusTree<int, int> tree(static_cast<std::size_t>(t));
@@ -443,30 +561,50 @@ void MainWindow::onRunBenchButtonClicked() {
             return std::chrono::duration<double, std::milli>(end - start).count();
         };
 
-        for (int i = 0; i < numberBox->count(); ++i) {
-            const int n = numberBox->itemData(i).toInt();
-            std::vector<int> keys(static_cast<std::size_t>(n));
-            std::iota(keys.begin(), keys.end(), 0);
-
-            const double sortedMs = measure(keys);
-            std::vector<int> reversed = keys;
-            std::reverse(reversed.begin(), reversed.end());
-            const double reverseMs = measure(reversed);
-            std::vector<int> shuffled = keys;
+        runBusy(QString("Benchmark, t = %1...").arg(t), [&]() {
+            std::vector<int> keys;
             std::mt19937 rng{std::random_device{}()};
-            std::shuffle(shuffled.begin(), shuffled.end(), rng);
-            const double randomMs = measure(shuffled);
+            for (int i = 0; i < numberBox->count(); ++i) {
+                const int n = numberBox->itemData(i).toInt();
+                if (n > maxNSelected) {
+                    continue;
+                }
+                QMetaObject::invokeMethod(this, [this, n, t]() {
+                    if (busyLabel) {
+                        busyLabel->setText(QString("Benchmark N = %1, t = %2...").arg(n).arg(t));
+                    }
+                }, Qt::QueuedConnection);
 
-            seriesSorted->append(n, sortedMs);
-            seriesReverse->append(n, reverseMs);
-            seriesRandom->append(n, randomMs);
-            maxY = std::max({maxY, sortedMs, reverseMs, randomMs});
-            maxN = n;
+                keys.resize(static_cast<std::size_t>(n));
+                std::iota(keys.begin(), keys.end(), 0);
+
+                Sample sample;
+                sample.n = n;
+                sample.sortedMs = measure(keys);
+                std::reverse(keys.begin(), keys.end());
+                sample.reverseMs = measure(keys);
+                std::shuffle(keys.begin(), keys.end(), rng);
+                sample.randomMs = measure(keys);
+                samples.push_back(sample);
+            }
+        });
+
+        for (const Sample &sample : samples) {
+            seriesSorted->append(sample.n, sample.sortedMs);
+            seriesReverse->append(sample.n, sample.reverseMs);
+            seriesRandom->append(sample.n, sample.randomMs);
+            maxY = std::max({maxY, sample.sortedMs, sample.reverseMs, sample.randomMs});
+            maxN = sample.n;
+            logMessage(QString("N = %1: возр. %2 мс, убыв. %3 мс, случ. %4 мс")
+                .arg(sample.n)
+                .arg(sample.sortedMs, 0, 'f', 3)
+                .arg(sample.reverseMs, 0, 'f', 3)
+                .arg(sample.randomMs, 0, 'f', 3));
         }
 
         axisX->setRange(0, maxN);
         axisY->setRange(0, maxY * 1.2);
-        logMessage(QString("Benchmark завершён, t = %1").arg(t));
+        logMessage(QString("Benchmark завершён, t = %1, N до %2").arg(t).arg(maxNSelected));
     });
 }
 

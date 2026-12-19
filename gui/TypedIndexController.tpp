@@ -19,7 +19,7 @@ std::size_t TypedIndexController<T>::GetIndex(const std::any &key) const {
 }
 
 template <typename T>
-MutableArraySequence<std::size_t> TypedIndexController<T>::GetRange(const std::any &start, const std::any &end) const {
+std::unique_ptr<Sequence<std::size_t>> TypedIndexController<T>::GetRange(const std::any &start, const std::any &end) const {
     try {
         return dictionary->GetRange(std::any_cast<T>(start), std::any_cast<T>(end));
     } catch (const std::bad_any_cast&) {

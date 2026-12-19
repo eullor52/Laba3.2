@@ -9,8 +9,10 @@
 
 template <typename T>
 TypedDataManager<T>::TypedDataManager(const LinkedList<KeyBlock<T>> &d,
-    const std::function<std::string(T)> &f, const std::function<T()> &g)
-    : dict(d), data(std::make_unique<MutableArraySequence<T>>()), formatter(f), generator(g) {
+    const std::function<std::string(T)> &f, const std::function<T()> &g,
+    std::function<void()> reset)
+    : dict(d), data(std::make_unique<MutableArraySequence<T>>()), formatter(f), generator(g),
+      resetGenerator(std::move(reset)) {
     if (dict.GetLength() == 0) {
         throw InvalidArgumentException("Список ключей пуст");
     }
@@ -104,33 +106,42 @@ std::string TypedDataManager<T>::GetFormatted(const std::any &key) const {
 }
 
 template <typename T>
+std::unique_ptr<Sequence<T>> TypedDataManager<T>::GetRangeByScan(const std::any &start, const std::any &end) const {
+    auto result = std::make_unique<MutableListSequence<T>>();
+    auto inRange = ActiveKey().inRange;
+    if (!inRange) {
+        throw LogicErrorException("Ключ не задан");
+    }
+    for (std::size_t i = 0; i < data->GetLength(); ++i) {
+        const T item = data->Get(i);
+        if (inRange(item, start, end)) {
+            result->Append(item);
+        }
+    }
+    return result;
+}
+
+template <typename T>
 std::string TypedDataManager<T>::GetFormattedRange(const std::any &start, const std::any &end) const {
     std::ostringstream out;
     bool any = false;
 
     if (index) {
         const auto indices = index->GetRange(start, end);
-        for (std::size_t i = 0; i < indices.GetLength(); ++i) {
+        for (const auto& it : *indices) {
             if (any) {
                 out << '\n';
             }
-            out << formatter(data->Get(indices.Get(i)));
+            out << formatter(data->Get(it));
             any = true;
         }
     } else {
-        auto inRange = ActiveKey().inRange;
-        if (!inRange) {
-            throw LogicErrorException("Ключ не задан");
-        }
-        for (std::size_t i = 0; i < data->GetLength(); ++i) {
-            const T item = data->Get(i);
-            if (!inRange(item, start, end)) {
-                continue;
-            }
+        const auto items = GetRangeByScan(start, end);
+        for (std::size_t i = 0; i < items->GetLength(); ++i) {
             if (any) {
                 out << '\n';
             }
-            out << formatter(item);
+            out << formatter(items->Get(i));
             any = true;
         }
     }
@@ -143,12 +154,28 @@ std::string TypedDataManager<T>::GetFormattedRange(const std::any &start, const 
 
 template <typename T>
 std::string TypedDataManager<T>::FormatArray() const {
-    if (data->GetLength() == 0) {
+    const std::size_t n = data->GetLength();
+    if (n == 0) {
         return "(пусто)";
     }
     std::ostringstream out;
-    for (std::size_t i = 0; i < data->GetLength(); ++i) {
-        if (i != 0) {
+    const std::size_t preview = 200;
+    if (n <= preview * 2) {
+        for (std::size_t i = 0; i < n; ++i) {
+            if (i != 0) {
+                out << '\n';
+            }
+            out << '[' << i << "] " << formatter(data->Get(i));
+        }
+        return out.str();
+    }
+    out << "Записей: " << n << " (показаны первые и последние " << preview << ")\n";
+    for (std::size_t i = 0; i < preview; ++i) {
+        out << '[' << i << "] " << formatter(data->Get(i)) << '\n';
+    }
+    out << "...\n";
+    for (std::size_t i = n - preview; i < n; ++i) {
+        if (i != n - preview) {
             out << '\n';
         }
         out << '[' << i << "] " << formatter(data->Get(i));
@@ -168,16 +195,26 @@ bool TypedDataManager<T>::IsIndexBuilt() const {
 
 template <typename T>
 void TypedDataManager<T>::Generate(std::size_t count) {
-    Clean();
-    for (std::size_t i = 0; i < count; ++i) {
-        Data().Append(generator());
+    index.reset();
+    if (count == 0) {
+        data = std::make_unique<MutableArraySequence<T>>();
+        return;
     }
+
+    auto items = std::make_unique<T[]>(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        items[i] = generator();
+    }
+    data = std::make_unique<MutableArraySequence<T>>(items.get(), count);
 }
 
 template <typename T>
 void TypedDataManager<T>::Clean() {
-    Data().Clear();
     index.reset();
+    data = std::make_unique<MutableArraySequence<T>>();
+    if (resetGenerator) {
+        resetGenerator();
+    }
 }
 
 template <typename T>

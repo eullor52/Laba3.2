@@ -36,17 +36,21 @@ add_executable(lab3_2
     "${LAB3_ROOT}/tempCode/PersonModul.h"
     MainWindow.cpp
     MainWindow.h
+    MainWindow.tpp
     DataManager.h
     IndexController.h
     KeyBlock.h
     KeyPanel.h
+    KeyPanel.tpp
     ValuePanel.h
+    ValuePanel.tpp
     TypedModul.h
     TypedDataManager.h
     TypedDataManager.tpp
     TypedIndexController.h
     TypedIndexController.tpp
     TreeDiagram.h
+    TreeDiagram.tpp
 )
 
 target_include_directories(lab3_2 PRIVATE

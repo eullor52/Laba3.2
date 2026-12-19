@@ -15,7 +15,7 @@ public:
     ~TypedIndexController() override = default;
 
     [[nodiscard]] std::size_t GetIndex(const std::any &key) const override;
-    [[nodiscard]] MutableArraySequence<std::size_t> GetRange(const std::any &start, const std::any &end) const override;
+    [[nodiscard]] std::unique_ptr<Sequence<std::size_t>> GetRange(const std::any &start, const std::any &end) const override;
 
     void Insert(const std::any &key, std::size_t index) override;
     void Remove(const std::any &key) override;

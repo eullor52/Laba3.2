@@ -6,6 +6,8 @@
 
 #include "../include/ArraySequence.hpp"
 #include "../include/LinkedList.hpp"
+#include "../include/ListSequence.hpp"
+#include "../include/Sequence.hpp"
 #include "DataManager.h"
 #include "KeyBlock.h"
 
@@ -19,6 +21,7 @@ private:
     std::unique_ptr<Sequence<T>> data;
     std::function<std::string(T)> formatter;
     std::function<T()> generator;
+    std::function<void()> resetGenerator;
 
     KeyBlock<T> ActiveKey() const;
     MutableArraySequence<T>& Data();
@@ -27,7 +30,8 @@ private:
 
 public:
     TypedDataManager(const LinkedList<KeyBlock<T>> &d,
-        const std::function<std::string(T)> &f, const std::function<T()> &g);
+        const std::function<std::string(T)> &f, const std::function<T()> &g,
+        std::function<void()> reset = {});
 
     ~TypedDataManager() override = default;
 
@@ -38,6 +42,7 @@ public:
 
     [[nodiscard]] std::string GetFormatted(const std::any &key) const override;
     [[nodiscard]] std::string GetFormattedRange(const std::any &start, const std::any &end) const override;
+    [[nodiscard]] std::unique_ptr<Sequence<T>> GetRangeByScan(const std::any &start, const std::any &end) const;
 
     [[nodiscard]] std::string FormatArray() const override;
 

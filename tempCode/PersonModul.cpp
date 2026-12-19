@@ -8,6 +8,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <utility>
 
 #include "../include/Person.hpp"
@@ -55,7 +56,7 @@ personIdKeyPanel::personIdKeyPanel(QWidget *parent) : KeyPanel(parent) {
 
     idBox = new QSpinBox(groupBox);
     idBox->setMinimum(0);
-    idBox->setMaximum(1000000);
+    idBox->setMaximum(2000000000);
     idBox->setValue(0);
 
     form->addRow("ID", idBox);
@@ -112,7 +113,7 @@ personValuePanel::personValuePanel(QWidget *parent) : ValuePanel(parent) {
 
     idBox = new QSpinBox(groupBox);
     idBox->setMinimum(0);
-    idBox->setMaximum(1000000);
+    idBox->setMaximum(2000000000);
     idBox->setValue(0);
 
     form->addRow("ID", idBox);
@@ -186,7 +187,7 @@ std::unique_ptr<DataManager> PersonModul::CreateDataManager() {
         }
     });
 
-    auto usedIds = std::make_shared<std::set<unsigned>>();
+    auto usedIds = std::make_shared<std::unordered_set<unsigned>>();
     auto usedNameYears = std::make_shared<std::set<std::pair<std::string, int>>>();
     auto formatter = [](Person person) {
         return std::to_string(person.getId()) + " | " + person.getFullName()
@@ -219,10 +220,10 @@ std::unique_ptr<DataManager> PersonModul::CreateDataManager() {
         std::uniform_int_distribution<int> firstDist(0, firstCount - 1);
         std::uniform_int_distribution<int> lastDist(0, lastCount - 1);
         std::uniform_int_distribution<int> yearDist(1950, 2010);
-        std::uniform_int_distribution<unsigned> idDist(1, 1000000);
+        std::uniform_int_distribution<unsigned> idDist(1, 2000000000u);
 
         unsigned id = 0;
-        for (int attempt = 0; attempt < 400; ++attempt) {
+        for (int attempt = 0; attempt < 64; ++attempt) {
             const unsigned candidate = idDist(rng);
             if (usedIds->insert(candidate).second) {
                 id = candidate;
@@ -230,10 +231,10 @@ std::unique_ptr<DataManager> PersonModul::CreateDataManager() {
             }
         }
         if (id == 0) {
-            id = 1000001u + static_cast<unsigned>(usedIds->size());
+            id = 2000000001u + static_cast<unsigned>(usedIds->size());
             usedIds->insert(id);
         }
-        for (int attempt = 0; attempt < 400; ++attempt) {
+        for (int attempt = 0; attempt < 16; ++attempt) {
             const char *first = firstNames[firstDist(rng)];
             const int year = yearDist(rng);
             if (usedNameYears->insert({first, year}).second) {
@@ -253,7 +254,15 @@ std::unique_ptr<DataManager> PersonModul::CreateDataManager() {
         );
     };
 
-    return std::make_unique<TypedDataManager<Person>>(keys, formatter, generator);
+    return std::make_unique<TypedDataManager<Person>>(
+        keys,
+        formatter,
+        generator,
+        [usedIds, usedNameYears]() {
+            usedIds->clear();
+            usedNameYears->clear();
+        }
+    );
 }
 
 ValuePanel *PersonModul::CreateValuePanel(QWidget *parent) {

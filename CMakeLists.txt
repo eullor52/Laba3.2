@@ -32,19 +32,32 @@ target_compile_features(lab_core INTERFACE cxx_std_20)
 
 target_sources(lab_core INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/include/ArraySequence.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/ArraySequence.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/BPlusTree.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/BPlusTree.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/BPlusTreeSnapshot.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/BPlusTreeSnapshot.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Complex.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Complex.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/DynamicArray.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/DynamicArray.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/exceptions.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/exceptions.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/IDictionary.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/LinkedList.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/LinkedList.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/ListSequence.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/ListSequence.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Pair.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Pair.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Person.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Person.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Sequence.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Sequence.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Stack.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Stack.tpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/Tuple.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/Tuple.tpp"
 )
 
 if(LAB3_BUILD_GUI)

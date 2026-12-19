@@ -26,20 +26,12 @@ struct BPlusTreeSnapshot {
 };
 
 template <typename T>
-std::string FormatSnapshotValue(const T& value) {
-    if constexpr (std::is_same_v<T, std::string>) {
-        return value;
-    } else if constexpr (std::is_arithmetic_v<T>) {
-        return std::to_string(value);
-    } else {
-        std::ostringstream out;
-        out << value;
-        return out.str();
-    }
-}
+std::string FormatSnapshotValue(const T& value);
 
 template <typename TKey, typename TValue>
 class BPlusTreeSnapshotter {
 public:
     static BPlusTreeSnapshot Capture(const BPlusTree<TKey, TValue>& tree);
 };
+
+#include "BPlusTreeSnapshot.tpp"

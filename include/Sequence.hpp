@@ -28,26 +28,14 @@ public:
         std::unique_ptr<IEnumerator> impl;
     public:
         Iterator() = default;
-        explicit Iterator(std::unique_ptr<IEnumerator> p) : impl(std::move(p)) {}
-        Iterator(const Iterator& other)
-            : impl(other.impl ? other.impl->clone() : nullptr) {}
-        Iterator& operator=(const Iterator& other) {
-            if (this != &other) {
-                impl = other.impl ? other.impl->clone() : nullptr;
-            }
-            return *this;
-        }
-        T& operator*() const { return **impl; }
-        Iterator& operator++() { ++(*impl); return *this; }
+        explicit Iterator(std::unique_ptr<IEnumerator> p);
+        Iterator(const Iterator& other);
+        Iterator& operator=(const Iterator& other);
+        T& operator*() const;
+        Iterator& operator++();
 
-        bool operator!=(const Iterator& other) const {
-            if (!impl && !other.impl) return false;
-            if (!impl || !other.impl) return true;
-            return !impl->equals(*other.impl);
-        }
-        bool operator==(const Iterator& other) const {
-            return !(*this != other);
-        }
+        bool operator!=(const Iterator& other) const;
+        bool operator==(const Iterator& other) const;
     };
 
     virtual Iterator begin() const = 0;
@@ -64,6 +52,8 @@ public:
     virtual Sequence<T>* GetSubsequence(size_t startIndex, size_t endIndex) const = 0;
     virtual Sequence<T>* Concat(const Sequence<T>& other) = 0;
 
-    size_t GetCount() const override { return GetLength(); }
-    T operator[](size_t index) const { return Get(index); }
+    size_t GetCount() const override;
+    T operator[](size_t index) const;
 };
+
+#include "Sequence.tpp"

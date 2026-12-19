@@ -1,7 +1,9 @@
 #include "fixtures.hpp"
 #include <gtest/gtest.h>
 #include "../include/BPlusTree.hpp"
+#include "../include/ListSequence.hpp"
 #include "../include/Tuple.hpp"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -118,39 +120,45 @@ TEST_F(BPlusTreeFixture, get_capacity_throws) {
 }
 
 TEST_F(BPlusTreeFixture, get_range) {
-    MutableArraySequence<int> range = tree->GetRange(10, 15);
-    EXPECT_EQ(range.GetLength(), 6);
-    EXPECT_EQ(range.Get(0), 100);
-    EXPECT_EQ(range.Get(5), 150);
+    std::unique_ptr<Sequence<int>> range = tree->GetRange(10, 15);
+    ASSERT_NE(range, nullptr);
+    EXPECT_NE(dynamic_cast<MutableListSequence<int>*>(range.get()), nullptr);
+    EXPECT_EQ(range->GetLength(), 6);
+    EXPECT_EQ(range->Get(0), 100);
+    EXPECT_EQ(range->Get(5), 150);
     if (testing::Test::HasFailure()) {
         std::cerr << "\nТестируем GetRange(10, 15).\n";
-        std::cerr << "Длина = " << range.GetLength() << ", значения: ";
-        for (size_t i = 0; i < range.GetLength(); ++i)
-            std::cerr << range.Get(i) << " ";
+        std::cerr << "Длина = " << range->GetLength() << ", значения: ";
+        for (size_t i = 0; i < range->GetLength(); ++i)
+            std::cerr << range->Get(i) << " ";
         std::cerr << "\n\n";
     }
 }
 
 TEST_F(BPlusTreeFixture, get_range_single) {
-    MutableArraySequence<int> range = tree->GetRange(7, 7);
-    EXPECT_EQ(range.GetLength(), 1);
-    EXPECT_EQ(range.Get(0), 70);
+    std::unique_ptr<Sequence<int>> range = tree->GetRange(7, 7);
+    ASSERT_NE(range, nullptr);
+    EXPECT_EQ(range->GetLength(), 1);
+    EXPECT_EQ(range->Get(0), 70);
 }
 
 TEST_F(BPlusTreeFixture, get_range_inverted) {
-    MutableArraySequence<int> range = tree->GetRange(15, 10);
-    EXPECT_EQ(range.GetLength(), 0);
+    std::unique_ptr<Sequence<int>> range = tree->GetRange(15, 10);
+    ASSERT_NE(range, nullptr);
+    EXPECT_EQ(range->GetLength(), 0);
 }
 
 TEST_F(BPlusTreeFixture, get_range_empty_tree) {
     BPlusTree<int, int> empty(2);
-    MutableArraySequence<int> range = empty.GetRange(1, 10);
-    EXPECT_EQ(range.GetLength(), 0);
+    std::unique_ptr<Sequence<int>> range = empty.GetRange(1, 10);
+    ASSERT_NE(range, nullptr);
+    EXPECT_EQ(range->GetLength(), 0);
 }
 
 TEST_F(BPlusTreeFixture, get_range_outside) {
-    MutableArraySequence<int> range = tree->GetRange(100, 200);
-    EXPECT_EQ(range.GetLength(), 0);
+    std::unique_ptr<Sequence<int>> range = tree->GetRange(100, 200);
+    ASSERT_NE(range, nullptr);
+    EXPECT_EQ(range->GetLength(), 0);
 }
 
 TEST_F(BPlusTreeFixture, enumerator_walk) {
@@ -185,10 +193,11 @@ TEST_F(BPlusTreeFixture, tuple_keys) {
     ct.Add(Tuple<std::string, int>(std::string("Ann"), 1998), 3);
     EXPECT_EQ(ct.Get(Tuple<std::string, int>(std::string("Ann"), 2001)), 1);
     EXPECT_EQ(ct.GetCount(), 3);
-    MutableArraySequence<int> range = ct.GetRange(
+    std::unique_ptr<Sequence<int>> range = ct.GetRange(
         Tuple<std::string, int>(std::string("Ann"), 0),
         Tuple<std::string, int>(std::string("Ann"), 3000));
-    EXPECT_EQ(range.GetLength(), 2);
+    ASSERT_NE(range, nullptr);
+    EXPECT_EQ(range->GetLength(), 2);
 }
 
 TEST_F(BPlusTreeFixture, person_values) {
@@ -240,4 +249,12 @@ TEST_F(BPlusTreeFixture, snapshot_after_split) {
         }
     }
     EXPECT_GE(leaves, 2);
+}
+
+TEST_F(BPlusTreeFixture, destructor_breaks_leaf_chain) {
+    BPlusTree<int, int> big(2);
+    for (int i = 0; i < 20000; ++i) {
+        big.Add(i, i);
+    }
+    EXPECT_EQ(big.GetCount(), 20000u);
 }

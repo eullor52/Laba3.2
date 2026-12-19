@@ -6,9 +6,11 @@
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QGridLayout>
+#include <QLabel>
 #include <QLineSeries>
 #include <QMainWindow>
 #include <QPlainTextEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QTabWidget>
@@ -82,25 +84,31 @@ private:
     QValueAxis* axisY = nullptr;
     QValueAxis* axisX = nullptr;
 
+    QWidget* busyOverlay = nullptr;
+    QLabel* busyLabel = nullptr;
+    QProgressBar* busyBar = nullptr;
+
+    static constexpr int kTreeTabIndex = 1;
+    static constexpr std::size_t kMaxTreeViewCount = 30;
+
     void logMessage(const QString& text);
     void refreshSource();
     void refreshTreeView();
+    void updateTreeTabEnabled();
+    [[nodiscard]] bool canShowTree() const;
+    void showBusy(const QString& text);
+    void hideBusy();
+    void runBusy(const QString& text, const std::function<void()>& work);
     void applyType();
     void rebuildKeyPanels();
     template <typename Panel>
-    void replaceRowWidget(int row, Panel*& slot, Panel* widget) {
-        if (slot) {
-            leftLayout->removeWidget(slot);
-            slot->deleteLater();
-            slot = nullptr;
-        }
-        slot = widget;
-        slot->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
-        leftLayout->addWidget(slot, row, 0, 1, 2);
-    }
+    void replaceRowWidget(int row, Panel*& slot, Panel* widget);
     [[nodiscard]] std::size_t currentT() const;
     [[nodiscard]] std::size_t currentKeyIndex() const;
     bool runAction(const std::function<void()>& action);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
 
 private slots:
     void onGenerateButtonClicked();
@@ -118,3 +126,5 @@ private slots:
     void onKeyChanged();
     void onTypeChanged();
 };
+
+#include "MainWindow.tpp"

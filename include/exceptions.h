@@ -7,50 +7,39 @@ class Exception {
     private:
         std::string errorMessage;
     public:
-        Exception(const char* message) {
-            if (!message)
-                errorMessage = "";
-            else
-                errorMessage = message;
-        }
-        Exception(const std::string& message) 
-            : errorMessage(message) {}
-        const char* what() const {
-                return errorMessage.c_str();
-        }
+        Exception(const char* message);
+        Exception(const std::string& message);
+        const char* what() const;
 };
 
 class OutOfRangeException : public Exception {
     public:
-        OutOfRangeException(const char* message) : Exception(message) {}
-        OutOfRangeException(const std::string& message) 
-            : Exception(message) {}
+        OutOfRangeException(const char* message);
+        OutOfRangeException(const std::string& message);
 };
 
 class InvalidArgumentException : public Exception {
     public:
-        InvalidArgumentException(const char* message) : Exception(message) {}
-        InvalidArgumentException(const std::string& message)
-            : Exception(message) {}
+        InvalidArgumentException(const char* message);
+        InvalidArgumentException(const std::string& message);
 };
 
 class LengthErrorException : public Exception {
     public:
-        LengthErrorException(const char* message) : Exception(message) {}
-        LengthErrorException(const std::string& message)
-            : Exception(message) {}
+        LengthErrorException(const char* message);
+        LengthErrorException(const std::string& message);
 };
 
 class LogicErrorException : public Exception {
     public:
-        LogicErrorException(const char* message) : Exception(message) {}
-        LogicErrorException(const std::string& message)
-            : Exception(message) {}
+        LogicErrorException(const char* message);
+        LogicErrorException(const std::string& message);
 };
 
 class DereferenceNullException : public Exception {
     public:
-        DereferenceNullException(const char* message) : Exception(message) {}
-        DereferenceNullException(const std::string& message)
-            : Exception(message) {}
+        DereferenceNullException(const char* message);
+        DereferenceNullException(const std::string& message);
 };
+
+#include "exceptions.tpp"

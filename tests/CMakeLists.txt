@@ -65,6 +65,7 @@ add_executable(lab_tests
     test_idictionary.cpp
     test_bplus_tree.cpp
     fixtures.hpp
+    fixtures.tpp
 )
 
 target_include_directories(lab_tests PRIVATE
